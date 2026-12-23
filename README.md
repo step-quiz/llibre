@@ -1,216 +1,134 @@
-# Llibre de Text ESO — Visor de PDFs
+# llibre — ESO mathematics textbook viewer (technical reference)
 
-Lloc estàtic (HTML/CSS/JS pur, **sense build ni servidor**) que permet consultar
-i descarregar el llibre de text de Matemàtiques de l'ESO (INS Miquel
-Tarradell) a **qualsevol granularitat**: tot un curs, una unitat didàctica, o
-qualsevol combinació d'activitats soltes.
+Static site (plain HTML/CSS/JS, no build step, no server) that serves the ESO mathematics textbook
+of INS Miquel Tarradell at any granularity: a whole course, a teaching unit, or any combination of
+activities, merged into one PDF in the browser. Published at <https://llibre.step-quiz.net>
+(Cloudflare Pages, on every commit to `main`).
 
-Pensat com a lloc "germà" de `pd` (Programació Didàctica, repositori `step-quiz/pd`): reutilitza el
-mateix sistema de disseny i la mateixa filosofia (`course.json` + descoberta
-per `fetch()`, cap registre central, cap dependència de servidor), afegint-hi
-l'única capacitat nova que calia: **selecció múltiple + fusió de PDFs al
-navegador**.
+The content is NOT authored here. The single source of truth is a LaTeX project edited in Overleaf
+(not in this repo); `eines/sync.py` compiles it and writes everything under `contingut/`.
 
-## Com funciona
+- Change history: [`NOVETATS.md`](NOVETATS.md)
+- Rules for agents: [`CLAUDE.md`](CLAUDE.md)
 
-- Cada activitat del llibre es distribueix com un **PDF atòmic** ja compilat:
-  `{curs}-ud{unitat}-{activitat}.pdf` (p. ex. `2eso-ud3-4.pdf`).
-- La pàgina d'un curs (`1eso.html`, `2eso.html`, `3eso.html`, `4eso.html`, `4eso-apl.html`) llegeix
-  `contingut/{curs}/course.json` i `contingut/{curs}/pdfs/manifest.json` i
-  construeix un arbre Unitat → Activitat a la barra lateral, amb una casella
-  de selecció a cada nivell (activitat, unitat amb estat tri-state, i "tot el
-  curs").
-- Clicar el **títol** d'una activitat l'obre directament al visor (el visor
-  natiu de PDF del navegador, dins un `<iframe>`) — no cal cap fusió.
-- Marcar **caselles** i prémer "Veure selecció" o "Descarregar PDF" fusiona
-  els PDFs marcats en un de sol, **completament al navegador**, amb la
-  llibreria [pdf-lib](https://pdf-lib.js.org/) (vendoritzada localment a
-  `assets/lib/pdf-lib.min.js`, sense CDN). El nom de fitxer es genera sol:
-  - selecció = tot el curs → `{prefix}-complet.pdf`
-  - selecció = una unitat sencera → `{prefix}-ud{N}.pdf`
-  - qualsevol altra combinació → `{prefix}-seleccio.pdf`
-- No hi ha cap comprovació d'existència per xarxa activitat per activitat: es
-  llegeix `pdfs/manifest.json` un sol cop i es consulta com a `Set`.
+## 1. Published content
 
-## Estructura del lloc
+| Course id | UI name | Units | Activities |
+|---|---|---|---|
+| `1eso` | 1r ESO | 8 | 76 + course index |
+| `2eso` | 2n ESO | 6 | 54 + course index |
+| `3eso` | 3r ESO | 6 | 55 + course index |
+| `4eso-apl` | 4t ESO A (Matemàtiques Aplicades) | 11 | 72 + course index |
+| `4eso` | 4t ESO B (Matemàtiques Acadèmiques) | 10 | 67 + course index |
+
+Course ids are part of public URLs (`4eso.html#ud5-4`): never rename them, even though the UI says
+A / B. External consumers: `repas` (`data/teoria.json`, checked by its `tests/teoria.test.js`) and
+`recu` («Per repassar» lines, `tools/llibre/*.json`). Renumbering an activity breaks them: update
+both repos.
+
+**Written tests are never published** (teacher's decision, 2026-10-30): their `.tex` has no
+`\horatitol` and `sync.py` skips every file without it. The adapted tests (`1eso-ud2-11a.tex`,
+`1eso-ud3-12a.tex`) are skipped as well, because their file name does not match `ud(\d+)-(\d+).tex`.
+Never write `\horatitol` in a test, not even in a comment.
+
+## 2. Layout
 
 ```
-llibre/
-  index.html                   selector de curs (els cinc cursos)
-  1eso.html, 2eso.html, 3eso.html, 4eso.html, 4eso-apl.html
-                               defineixen window.COURSE i carreguen l'app
-  assets/
-    css/  tokens.css, layout.css, components.css, index.css, responsive.css
-          (portats gairebé literals de pd, mateixa paleta/tipografia)
-          viewer.css (nou: arbre de checkboxes, unitats, barra de selecció)
-    js/   utils.js        (escHtml, fetchJson — portat de pd)
-          course-tree.js  (pinta l'arbre Unitat→Activitat i el tri-state)
-          pdf-merge.js    (mergeSelected(urls) → Blob, embolcall de pdf-lib)
-          app.js          (punt d'entrada de cada pàgina de curs)
-    lib/  pdf-lib.min.js  (vendoritzat via npm, no CDN)
-  contingut/
-    {curs}/course.json         (1eso, 2eso, 3eso, 4eso, 4eso-apl)
-    {curs}/numeracio.json      on comença i acaba la numeració d'exercicis de cada
-                               activitat (el fa servir sync.py, no la web)
-    {curs}/pdfs/{curs}-ud1-1.pdf … {curs}-index.pdf, manifest.json
-  eines/sync.py                sincronitza el LaTeX amb la web (vegeu més avall)
-  eines/test_sync.py           proves de sync.py i de les dades publicades
-  .devcontainer/               Codespace amb LaTeX instal·lat
-  NOVETATS.md                  notes de l'última entrega gran (1r d'ESO i format nou)
+index.html                   course selector
+1eso.html … 4eso-apl.html    define window.COURSE and load the app (one per course)
+assets/css/                  tokens, layout, components, index, viewer, responsive (breakpoint 820 px)
+assets/js/utils.js           escHtml, fetchJson
+assets/js/course-tree.js     unit → activity tree with tri-state checkboxes
+assets/js/pdf-merge.js       mergeSelected(urls, pageLimits) → Blob (pdf-lib)
+assets/js/app.js             entry point of every course page
+assets/lib/pdf-lib.min.js    vendored, no CDN
+contingut/{course}/course.json        GENERATED: titles and subtitles
+contingut/{course}/numeracio.json     GENERATED: first/last exercise number per activity (used by sync.py only)
+contingut/{course}/pdfs/*.pdf         GENERATED: one PDF per activity + {course}-index.pdf
+contingut/{course}/pdfs/manifest.json GENERATED: existing PDFs and first page of the solutions
+eines/sync.py                LaTeX → site
+eines/test_sync.py           tests of sync.py and of the published data
+.devcontainer/               Codespace with LaTeX
+_font/                       local copy of the Overleaf source (git-ignored; never commit it)
+_uploads/                    ZIPs dropped here are extracted at the root by unzip-upload.yml
 ```
 
-Afegir un curs nou = crear un HTML nou (còpia d'un existent canviant
-`window.COURSE`) + una carpeta `contingut/{curs}/`. Cap canvi de codi.
+Adding a course = one new HTML page (copy one, change `window.COURSE`) + `contingut/{course}/`.
 
-## Contractes de dades
+## 3. Viewer behaviour
 
-**`course.json`**
-```json
-{
-  "course": "2eso",
-  "label": "2n ESO",
-  "pdfPrefix": "2eso",
-  "indexPdf": "2eso-index.pdf",
-  "units": [
-    { "num": 3, "title": "El pla cartesià: dibuixar la proporcionalitat",
-      "activities": [
-        { "num": 1, "title": "On apareixen gràfiques al dia a dia?",
-          "subtitle": "Reconèixer les convencions dels eixos…" }
-      ] }
-  ]
-}
-```
-`indexPdf` és opcional (`null` si no n'hi ha). Es genera a partir del document
-`index-{curs}.tex` del repositori font.
+- Deep links: `#udU` expands a unit, `#udU-A` opens an activity. Without a hash, the last view
+  stored in the browser is restored; on a first visit the page shows the grid of units
+  (`renderUnitats`), not a PDF.
+- **Solutions are off by default.** `localStorage['llibre:sol'] === 'on'` is the only state that
+  shows them; button «Amb solucions». With solutions off, the viewer, the selection and the
+  download drop the pages from `manifest.solucions[file]` to the end. This is a default, not a
+  protection: the PDFs on the server carry the teacher sheet.
+- `pdf-merge.js` fetches with `cache: 'no-cache'` (revalidation). With `force-cache`, returning
+  visitors mixed an old PDF with the new solutions page number.
+- Below 820 px only one panel is visible (`#app[data-panell="llista|visor"]`, `mostraPanell()`):
+  opening an activity hides the list; «Unitats» brings it back. A large «Obrir el PDF» link covers
+  phones that do not render PDFs inside an iframe.
+- Download names: whole course `{prefix}-complet.pdf`, whole unit `{prefix}-ud{N}.pdf`, otherwise
+  `{prefix}-seleccio.pdf`.
 
-**`pdfs/manifest.json`**
-```json
-{ "pdfs": ["2eso-index.pdf", "2eso-ud1-1.pdf", "2eso-ud1-2.pdf", "…"],
-  "solucions": { "2eso-ud1-1.pdf": 4, "…": 3 } }
-```
-Font de veritat sobre quins PDFs existeixen realment; es genera en temps de
-compilació, mai s'escaneja per xarxa activitat per activitat.
+## 4. Data contracts
 
-`solucions` diu, per a cada activitat, a quina pàgina (comptant des de 1)
-comença el «Full del professorat — Solucions» (d'allà fins al final tot són
-solucions). `sync.py` el calcula sol amb pypdf. El fa servir el botó **SOL**
-que hi ha al costat del títol del visor: actiu, els PDFs (visor, selecció i
-descàrrega) porten les solucions; inactiu, se'ls treuen. L'elecció es recorda
-al navegador.
+`course.json`: `{course, label, pdfPrefix, indexPdf|null, units:[{num, title, activities:[{num, title, subtitle}]}]}`.
 
-## Contingut actual
+`pdfs/manifest.json`: `{"pdfs":[…], "solucions":{"2eso-ud1-1.pdf": 4, …}}`; `solucions` = 1-based
+page where «Full del professorat — Solucions» starts (found with pypdf). Nothing else is probed over
+the network.
 
-| Curs | Unitats | Activitats |
-|---|---|---|
-| 1r ESO | 8 (UD1–UD8) | 76 + 1 document d'índex |
-| 2n ESO | 6 (UD1–UD6) | 49 + 1 document d'índex |
-| 3r ESO | 6 (UD1–UD6) | 48 + 1 document d'índex |
-| 4t ESO · Acadèmiques | 10 (UD1–UD10) | 67 + 1 document d'índex |
-| 4t ESO · Aplicades | 11 (UD1–UD11) | 72 + 1 document d'índex |
+## 5. Publishing: `eines/sync.py`
 
-`sync.py` no inclou al manifest ni a `course.json` cap activitat que no tingui PDF
-compilat.
-
-Les **proves escrites** de les unitats no es publiquen a cap curs: el `.tex` no
-porta `\horatitol` i `sync.py` se les salta (decisió del professor, 30/10/2026).
-Per això la numeració d'activitats d'una unitat pot tenir un forat al web.
-
-## Origen del contingut i com regenerar-lo
-
-Els PDFs d'aquest lloc **no es generen en temps real**: són la sortida
-compilada d'un repositori LaTeX separat (`llibre_text_ESO`, no inclòs aquí),
-que s'edita a Overleaf. **El `.tex` és l'única font de veritat:** els títols i
-els subtítols de `course.json` es llegeixen de la macro
-`\horatitol{títol}{subtítol}` de cada activitat, i el recompte de
-l'`index.html` es deriva dels PDFs que existeixen. Res d'això s'edita a mà.
-
-Cada activitat és un fitxer `.tex` sense preàmbul propi, inclòs mitjançant la
-macro `\mostra{curs}{unitat}{activitat}` definida a `defs.tex`.
-
-### Regenerar-ho amb `eines/sync.py`
-
-El flux habitual es fa des d'un **GitHub Codespace** d'aquest mateix repositori,
-que porta LaTeX instal·lat (vegeu `.devcontainer/devcontainer.json`). Es baixa
-el font d'Overleaf (**Download → Source**), es descomprimeix a `_font/`
-(carpeta ignorada per git) i s'executa:
-
-Cursos: `1eso`, `2eso`, `3eso`, `4eso` i `4eso-apl`.
+Run it in a GitHub Codespace of this repo (LaTeX included). Overleaf → **Download → Source**, unzip
+into `_font/`, then:
 
 ```bash
-python3 eines/sync.py 1eso --check   --font _font   # què hi ha al .tex i què falta publicar
-python3 eines/sync.py 1eso --compile --font _font   # compila i actualitza les metadades
-python3 eines/sync.py 1eso --compile --ud 3 --font _font   # només una unitat
-python3 eines/sync.py 1eso --compile --act 3.2 3.5 --font _font   # només aquestes activitats
-```
-
-`--compile` desa cada PDF a `contingut/{curs}/pdfs/{curs}-ud{U}-{A}.pdf` i
-reescriu `course.json`, `pdfs/manifest.json`, `numeracio.json` i el recompte de
-l'`index.html`. Si una activitat canvia de nombre d'exercicis, les següents de la
-mateixa unitat es recompilen soles perquè la numeració `unitat.activitat.exercici`
-quadri.
-
-Altres ordres de `sync.py`:
-
-- `--import-zip ZIP` porta el `.zip` exportat d'Overleaf al font i diu quins fitxers
-  han canviat (si en canvia un de compartit, cal recompilar tots els cursos).
-- `--main` + `--split PDF`: alternativa sense LaTeX local. `--main` escriu
-  `main-{curs}.tex` per compilar-lo a Overleaf, i `--split` parteix el PDF resultant
-  en un PDF per activitat.
-- `--index` compila `index-{curs}.tex` i el publica com a `{curs}-index.pdf`.
-Si una activitat dona error de LaTeX, **no se'n substitueix el PDF publicat**, i
-si una activitat del `.tex` encara no té PDF, no es publica enlloc.
-
-Els títols i subtítols es llegeixen de `\horatitol{…}{…}` respectant les claus
-niades (`$\mathbb{N}$`, `\emph{…}`), i el mode matemàtic es converteix en text:
-`\mathbb{N}` → ℕ, `\subset` → ⊂, `\sqrt{2}` → √2, `x^2` → x², etc.
-
-### Proves
-
-```bash
+python3 eines/sync.py 1eso --check   --font _font               # what the .tex has and what is unpublished
+python3 eines/sync.py 1eso --compile --font _font               # compile and update the metadata
+python3 eines/sync.py 1eso --compile --ud 3 --font _font        # one unit
+python3 eines/sync.py 1eso --compile --act 3.2 3.5 --font _font # some activities
+python3 eines/sync.py 1eso --index   --font _font               # index-1eso.tex → 1eso-index.pdf
 python3 eines/test_sync.py
 ```
 
-Només cal Python (si hi ha `pypdf`, també es comproven les pàgines de solucions).
-No cal LaTeX: la compilació se substitueix per una de mentida, i així es prova
-la numeració (què es recompila, què es renumera i què es deixa estar), el
-manifest, `course.json` i el recompte de l'`index.html`. També es comprova que
-les dades publicades a `contingut/` diguin totes el mateix. Passa-les abans de
-fer commit d'un canvi a `sync.py` o d'una tanda de PDFs nous.
+- A failed activity never replaces its published PDF. If the number of exercises of an activity
+  changes, the following ones of the unit are recompiled (`unit.activity.exercise` numbering).
+- `defs.tex`, `headers.tex`, `quadern.tex` and `numeracio.tex` are shared: any change there means
+  recompiling the five courses.
+- `sync.py` compiles with `\newif\ifsolucions \solucionstrue`. `defs.tex` hides the solutions
+  unless the document sets that switch; without the line, the site loses every solution. After a
+  compile, `sense_full_de_solucions()` prints a `!!` warning if a PDF lost its teacher sheet, and
+  `test_sync.py` fails.
+- Titles come from `\horatitol{…}{…}` (nested braces supported; math turned into text:
+  `\mathbb{N}` → ℕ, `x^2` → x²).
+- `--import-zip ZIP` copies an Overleaf export into the source and lists the changed files.
+  `--main` + `--split PDF` is the route without local LaTeX. The English course (`4eso-eng`) is
+  not published.
 
-`defs.tex`, `headers.tex`, `quadern.tex` i `numeracio.tex` són **compartits pels cinc cursos**: qualsevol canvi
-demana recompilar-los tots.
-
-### Regenerar un sol PDF a mà
+One PDF by hand, from the root of the LaTeX source:
 
 ```bash
-cat > _tmp.tex <<'EOF'
+cat > _tmp.tex <<'TEX'
 \documentclass[11pt,a4paper]{article}
+\newif\ifsolucions \solucionstrue
 \input{headers.tex}
 \input{defs.tex}
 \begin{document}
 \mostra{2eso}{3}{4}
 \end{document}
-EOF
+TEX
 pdflatex -interaction=batchmode -halt-on-error _tmp.tex
 ```
 
-## Desplegament
+## 6. Tests
 
-Cap build, cap backend. Es pot servir des de qualsevol allotjament estàtic
-(Cloudflare Pages, GitHub Pages, Netlify, un simple `python3 -m http.server`
-en local…): només cal pujar el contingut d'aquesta carpeta tal qual.
-
-## Comprovacions fetes
-
-(Fetes quan es va construir el visor, amb els tres primers cursos publicats; no hi ha
-cap test automàtic.)
-
-- Compilació de les 110 activitats + el document d'índex: 0 errors.
-- Recompte de pàgines del PDF fusionat = suma exacta de pàgines dels PDFs
-  individuals, comprovat per al curs sencer, per una unitat sencera i per una
-  selecció personalitzada entre unitats.
-- Navegació, selecció tri-state i fusió provades amb Playwright als tres
-  cursos, sense errors de consola.
+`python3 eines/test_sync.py` needs only Python (with `pypdf` it also checks the solution pages).
+Compilation is mocked: numbering, manifest, `course.json`, the counts in `index.html`, the teacher
+sheet of every activity and the consistency of everything published. There is no CI and the viewer
+has no automatic tests: check it in a browser at desktop width and at 390 px.
 
 <!-- atribucio-centre:inici -->
 

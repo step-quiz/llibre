@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>4t ESO · Aplicades — Llibre de text · Matemàtiques</title>
+<title>4t ESO A — Llibre de text · Matemàtiques</title>
 
 <link rel="stylesheet" href="assets/css/tokens.css">
 <link rel="stylesheet" href="assets/css/layout.css">
@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="assets/css/responsive.css">
 </head>
 <body>
-<div class="app" id="app">
+<div class="app" id="app" data-panell="llista">
 
   <header class="topbar">
     <a class="pill-btn" href="index.html">
@@ -21,12 +21,12 @@
     </a>
     <span class="brand" id="brand"></span>
     <div class="topbar-spacer"></div>
-    <nav class="course-nav">
-      <a class="course-nav-btn" href="1eso.html">1r ESO</a>
-      <a class="course-nav-btn" href="2eso.html">2n ESO</a>
-      <a class="course-nav-btn" href="3eso.html">3r ESO</a>
-      <a class="course-nav-btn" href="4eso.html">4t Acad.</a>
-      <a class="course-nav-btn active" href="4eso-apl.html">4t Apl.</a>
+    <nav class="course-nav" aria-label="Cursos">
+      <a class="course-nav-btn" href="1eso.html">1r<span class="nomes-gran"> ESO</span></a>
+      <a class="course-nav-btn" href="2eso.html">2n<span class="nomes-gran"> ESO</span></a>
+      <a class="course-nav-btn" href="3eso.html">3r<span class="nomes-gran"> ESO</span></a>
+      <a class="course-nav-btn active" href="4eso-apl.html" aria-current="page">4t A</a>
+      <a class="course-nav-btn" href="4eso.html">4t B</a>
     </nav>
   </header>
 
@@ -37,20 +37,22 @@
     <main class="main" id="main">
       <div class="viewer-panel">
         <div class="viewer-topbar">
-          <span id="viewerTitle">Selecciona una activitat</span>
-          <button class="sol-btn on" id="solToggle" type="button" aria-pressed="true"
-                  title="Solucions: incloure o no el «Full del professorat — Solucions» al PDF">SOL</button>
+          <button class="pill-btn nomes-mobil" id="tornaLlista" type="button">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 4l-5 4 5 4"/></svg>
+            Unitats
+          </button>
+          <span id="viewerTitle">Tria una unitat o una activitat</span>
+          <button class="sol-btn" id="solToggle" type="button" aria-pressed="false"
+                  title="Afegir o treure les solucions del PDF">Amb solucions</button>
           <div class="topbar-spacer"></div>
           <a class="pill-btn" id="openNewTab" href="#" target="_blank" rel="noopener" hidden>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3H3.5A1.5 1.5 0 0 0 2 4.5v8A1.5 1.5 0 0 0 3.5 14h8a1.5 1.5 0 0 0 1.5-1.5v-3M9 2h5v5M14 2 7 9"/></svg>
             Obrir en pestanya nova
           </a>
         </div>
+        <a class="obre-pdf nomes-mobil" id="obrePdf" href="#" target="_blank" rel="noopener" hidden>Obrir el PDF</a>
         <iframe id="pdfFrame" class="pdf-frame" hidden title="Visor de PDF"></iframe>
-        <div class="viewer-empty" id="viewerEmpty">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
-          <p>Tria una activitat, marca caselles per combinar-ne diverses, o selecciona tot el curs des de la barra lateral.</p>
-        </div>
+        <div class="viewer-empty" id="viewerEmpty"></div>
       </div>
     </main>
   </div>

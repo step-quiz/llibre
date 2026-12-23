@@ -111,23 +111,41 @@
 .viewer-topbar #viewerTitle { font-size: 14.5px; font-weight: 700; color: var(--navy);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .viewer-topbar .topbar-spacer { flex: 1; }
-/* Botó SOL: inclou (actiu) o treu (inactiu) el full de solucions dels PDFs */
+/* Botó «Amb solucions»: afegeix (actiu) o treu (inactiu) el full de solucions */
 .sol-btn {
-  flex-shrink: 0; padding: 2px 9px; border-radius: 12px;
-  border: 1px solid var(--line); background: var(--card); color: var(--hint);
-  font: inherit; font-size: 11.5px; font-weight: 700; letter-spacing: .06em;
-  cursor: pointer; transition: .12s; text-decoration: line-through;
+  flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 11px; border-radius: 14px;
+  border: 1px solid var(--line); background: var(--card); color: var(--muted);
+  font: inherit; font-size: 12.5px; font-weight: 700; white-space: nowrap;
+  cursor: pointer; transition: .12s;
+}
+.sol-btn::before {
+  content: ""; width: 11px; height: 11px; border-radius: 3px;
+  border: 1.5px solid currentColor;
 }
 .sol-btn:hover { border-color: var(--navy); color: var(--navy); }
-.sol-btn.on { background: var(--blue); border-color: var(--blue); color: #fff; text-decoration: none; }
-.sol-btn.on:hover { filter: brightness(1.1); }
+.sol-btn.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.sol-btn.on::before { content: "✓"; border: none; width: auto; height: auto; font-size: 12px; line-height: 1; }
+.sol-btn.on:hover { filter: brightness(1.1); color: #fff; }
 .pdf-frame { flex: 1 1 auto; width: 100%; border: none; background: #525659; }
-.viewer-empty {
-  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 10px; color: var(--hint); text-align: center; padding: 40px;
+/* Primera pantalla: les unitats del curs */
+.viewer-empty { flex: 1; overflow-y: auto; padding: 34px 30px 40px; }
+.viewer-empty[hidden] { display: none; }
+.viewer-empty h2 { font-size: 20px; color: var(--navy); margin: 0 auto 16px; max-width: 860px; }
+.viewer-empty p { font-size: 13.5px; color: var(--muted); margin: 18px auto 0; max-width: 860px; }
+.unitat-graella {
+  display: grid; gap: 10px; max-width: 860px; margin: 0 auto;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
 }
-.viewer-empty svg { width: 40px; height: 40px; color: var(--line); }
-.viewer-empty p { font-size: 14px; max-width: 320px; }
+.unitat-carta {
+  display: flex; flex-direction: column; gap: 3px; text-align: left;
+  padding: 13px 15px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--card); color: var(--ink); cursor: pointer; transition: .12s;
+}
+.unitat-carta:hover { border-color: var(--blue); background: var(--blue-bg); }
+.unitat-nom { font-size: 14.5px; font-weight: 700; line-height: 1.3; }
+.unitat-n { font-size: 12px; color: var(--muted); }
+.nomes-mobil { display: none; }
 
 /* ── Barra de selecció persistent ───────────────────────────────────── */
 .selection-bar {

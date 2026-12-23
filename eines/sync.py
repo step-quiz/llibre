@@ -47,7 +47,7 @@ def troba_web(tex: Path):
     return (tex.parent / "llibre-main").resolve()
 
 ETIQUETES = {"1eso": "1r ESO", "2eso": "2n ESO", "3eso": "3r ESO",
-             "4eso": "4t ESO", "4eso-apl": "4t ESO Aplicades"}
+             "4eso-apl": "4t ESO A", "4eso": "4t ESO B"}
 
 
 # ---------------------------------------------------------------------
@@ -172,7 +172,7 @@ def inventari(curs: str):
 def pagines_solucions(pdfs: Path, noms):
     """{fitxer: pàgina} amb la primera pàgina (comptant des de 1) del «Full
     del professorat — Solucions»; d'allà fins al final tot són solucions.
-    El web ho fa servir per al botó SOL (treure les solucions del PDF).
+    El web ho fa servir per al botó «Amb solucions» (treure-les del PDF).
     Sense pypdf es conserven els valors que ja hi havia al manifest."""
     vell = {}
     try:
@@ -190,6 +190,24 @@ def pagines_solucions(pdfs: Path, noms):
             if "Full del professorat" in " ".join((pag.extract_text() or "").split()):
                 out[n] = i + 1
                 break
+    return out
+
+
+def sense_full_de_solucions(curs, inv):
+    """PDFs publicats d'activitats que al .tex tenen \\fullsolucions i que, en
+    canvi, no porten el full del professorat (compilats amb \\solucionsfalse)."""
+    base = WEB / "contingut" / curs / "pdfs"
+    try:
+        amb = json.loads((base / "manifest.json").read_text(encoding="utf-8")).get("solucions", {})
+    except (OSError, ValueError):
+        return []
+    out = []
+    for ud, act, *_ in inv:
+        nom = f"{curs}-ud{ud}-{act}.pdf"
+        tex = TEX / curs / f"ud{ud}" / f"{curs}-ud{ud}-{act}.tex"
+        if (base / nom).exists() and nom not in amb and tex.is_file() \
+                and re.search(r"^[^%\n]*\\fullsolucions\{", tex.read_text(encoding="utf-8"), re.M):
+            out.append(nom)
     return out
 
 
@@ -426,7 +444,11 @@ def compila(curs, ud, act, desti: Path, inici=None, taula=(), einici=None):
     de la unitat fins a aquesta activitat; q, el nombre de preguntes Q (proves)."""
     with tempfile.TemporaryDirectory() as tmp:
         aux = Path(tmp) / "a.tex"
+        # \solucionstrue: el web publica cada PDF amb el full del professorat (el
+        # botó «Amb solucions» el treu al navegador). Sense aquesta línia,
+        # defs.tex amaga les solucions i es perden al web.
         aux.write_text("\\documentclass[11pt,a4paper]{article}\n"
+                       "\\newif\\ifsolucions \\solucionstrue\n"
                        "\\input{headers.tex}\n\\input{defs.tex}\n"
                        "\\begin{document}\n"
                        + ("\\providecommand{\\numeraciodesde}[3]{}\n"
@@ -662,6 +684,11 @@ def main():
             print(f"\n  !  {len(fallides)} fallides: {', '.join(fallides)}")
 
     n_ud, n_act = escriu_metadades(curs, inv)
+    sense = sense_full_de_solucions(curs, inv)
+    if sense:
+        print(f"\n  !!  {len(sense)} activitats tenen solucions al .tex i no al PDF: "
+              f"{', '.join(sense[:8])}{'...' if len(sense) > 8 else ''}\n"
+              "      No ho publiquis: el web es quedaria sense aquestes solucions.")
     print(f"\nMetadades actualitzades: {n_ud} unitats, {n_act} activitats.")
     print("Ara ves al repo del web, mira 'git diff' i fes commit.")
 

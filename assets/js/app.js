@@ -53,16 +53,17 @@ function loadLastView() {
   }
 }
 
-/* ─── BOTÓ SOL (incloure o no el full de solucions) ───────────────────
+/* ─── BOTÓ «AMB SOLUCIONS» (incloure o no el full de solucions) ────────
    manifest.json porta un mapa "solucions": {fitxer: pàgina}, on pàgina és
    la primera pàgina (comptant des de 1) del «Full del professorat —
-   Solucions»; a partir d'aquí fins al final tot són solucions. Quan SOL està
-   desactivat, el visor, la selecció i la descàrrega es generen sense
-   aquestes pàgines. L'elecció es recorda al navegador (per a tots els cursos). */
+   Solucions»; a partir d'aquí fins al final tot són solucions. Per defecte, el
+   visor, la selecció i la descàrrega es generen SENSE aquestes pàgines: les
+   solucions s'han de demanar. L'elecció es recorda al navegador (per a tots els
+   cursos). */
 const SOL_KEY = 'llibre:sol';
 
 function loadShowSol() {
-  try { return localStorage.getItem(SOL_KEY) !== 'off'; } catch (_) { return true; }
+  try { return localStorage.getItem(SOL_KEY) === 'on'; } catch (_) { return false; }
 }
 let showSol = loadShowSol();
 
@@ -72,8 +73,8 @@ function paintSolButton() {
   b.classList.toggle('on', showSol);
   b.setAttribute('aria-pressed', String(showSol));
   b.title = showSol
-    ? 'Solucions incloses al PDF (clica per treure-les)'
-    : 'Solucions excloses del PDF (clica per incloure-les)';
+    ? 'El PDF porta les solucions al final (clica per treure-les)'
+    : 'El PDF surt sense solucions (clica per afegir-les)';
 }
 
 /* Nombre de pàgines a conservar d'un fitxer (null = totes). */
@@ -117,12 +118,51 @@ function showInFrame(url, title, isBlob = false) {
   frame.hidden = false;
   empty.hidden = true;
   document.getElementById('viewerTitle').textContent = title;
-  const openBtn = document.getElementById('openNewTab');
-  openBtn.href = url;
-  openBtn.hidden = false;
+  for (const id of ['openNewTab', 'obrePdf']) {   // el segon és el botó gran del mòbil
+    const b = document.getElementById(id);
+    b.href = url;
+    b.hidden = false;
+  }
+  mostraPanell('visor');
 }
 
-/* Mostra un PDF sencer, o retallat sense solucions si SOL està desactivat. */
+/* ─── MÒBIL: LLISTA O VISOR, UN DE SOL ALHORA ─────────────────────────
+   A l'ordinador es veuen tots dos (el CSS només fa cas de data-panell per
+   sota de 820 px). Al mòbil, en obrir una activitat la llista es plega i el
+   PDF ocupa la pantalla; «Unitats» la torna a mostrar on era. */
+function mostraPanell(quin) {
+  const app = document.getElementById('app');
+  if (app.dataset.panell === quin) return;
+  if (quin === 'visor') scrollLlista = window.scrollY;
+  app.dataset.panell = quin;
+  window.scrollTo(0, quin === 'llista' ? scrollLlista : 0);
+}
+let scrollLlista = 0;
+
+/* ─── PRIMERA PANTALLA: LES UNITATS DEL CURS ──────────────────────────
+   Qui obre el llibre per primer cop hi veu les unitats, no l'índex
+   curricular (que continua a la llista, a «Document del curs»). */
+function renderUnitats() {
+  const caixa = document.getElementById('viewerEmpty');
+  caixa.innerHTML = `<h2>Quina unitat vols obrir?</h2>
+    <div class="unitat-graella">${courseMeta.units.map(u => `
+      <button class="unitat-carta" type="button" data-unitat="${u.num}">
+        <span class="unit-num">UD${u.num}</span>
+        <span class="unitat-nom">${escHtml(u.title)}</span>
+        <span class="unitat-n">${u.activities.length} ${pluralCat(u.activities.length, 'activitat', 'activitats')}</span>
+      </button>`).join('')}</div>
+    <p>També pots marcar caselles a la llista per fer un sol PDF amb les activitats que vulguis.</p>`;
+  caixa.querySelectorAll('.unitat-carta').forEach(b => b.addEventListener('click', () => {
+    const num = Number(b.dataset.unitat);
+    if (state.expandedUnit !== num) toggleExpand(num);
+    const bloc = document.querySelector(`.unit-block[data-unit="${num}"]`);
+    if (bloc) bloc.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    const primera = bloc && bloc.querySelector('.activity-row:not([disabled])');
+    if (primera) primera.focus({ preventScroll: true });
+  }));
+}
+
+/* Mostra un PDF sencer, o retallat sense solucions si «Amb solucions» està desactivat. */
 async function displayFile(filename, title) {
   currentView = { filename, title };
   const token = ++viewToken;
@@ -324,10 +364,13 @@ async function loadApp() {
   paintSolButton();
   document.getElementById('solToggle').addEventListener('click', onToggleSol);
 
+  document.getElementById('tornaLlista').addEventListener('click', () => mostraPanell('llista'));
+
   document.getElementById('btnView').addEventListener('click', onViewSelection);
   document.getElementById('btnDownload').addEventListener('click', onDownloadSelection);
   document.getElementById('btnClear').addEventListener('click', onClearSelection);
 
+  renderUnitats();
   paint();
   openInitialView();
 }
@@ -337,9 +380,8 @@ async function loadApp() {
       local), es reprèn exactament allà: mateixa unitat desplegada i
       mateixa activitat (o l'Índex del curs) seleccionada.
    2) Si no hi ha res guardat (primera visita, o memòria esborrada), es
-      mostra per defecte l'"Índex del curs" (si el curs en té un).
-   3) Si tampoc hi ha Índex del curs, es cau a l'antic comportament:
-      la primera activitat de la primera unitat disponible.
+      mostren les unitats del curs (renderUnitats): l'alumnat tria. L'índex
+      curricular continua a la llista, però ja no s'obre sol.
    En tots els casos, la resta d'unitats queden plegades ("collapsed"):
    només es desplega, com a molt, la unitat de l'activitat mostrada. */
 /* ─── ENLLAÇ PROFUND (#ud2 · #ud2-3) ─────────────────────────────────
@@ -411,22 +453,7 @@ function openInitialView() {
     }
   }
 
-  // sense memòria vàlida: Índex del curs per defecte
-  if (courseMeta.indexPdf && pdfSet.has(courseMeta.indexPdf)) {
-    selectBonus(courseMeta.indexPdf, 'Índex del curs');
-    return;
-  }
-
-  // últim recurs: primera activitat de la primera unitat disponible
-  const firstUnit = courseMeta.units.find(u => u.activities.some(a =>
-    pdfSet.has(activityFilename(courseMeta.pdfPrefix, u.num, a.num))));
-  if (firstUnit) {
-    const firstAct = firstUnit.activities.find(a =>
-      pdfSet.has(activityFilename(courseMeta.pdfPrefix, firstUnit.num, a.num)));
-    const filename = activityFilename(courseMeta.pdfPrefix, firstUnit.num, firstAct.num);
-    selectActivity(firstUnit.num, firstAct.num, filename,
-      `UD${firstUnit.num} \u00b7 Activitat ${firstAct.num} \u2014 ${firstAct.title}`);
-  }
+  // sense memòria vàlida: es queda la pantalla de les unitats (renderUnitats)
 }
 
 /* Troba unitat+activitat a partir d'un nom de fitxer (per restaurar memòria). */

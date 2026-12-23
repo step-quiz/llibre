@@ -3,21 +3,46 @@
 @media (max-width: 820px) {
   .layout { grid-template-columns: 1fr; }
   .sidebar {
-    /* En mòbil la sidebar queda sempre visible (scroll de la pàgina sencera).
-       Si en un futur es vol tornar al drawer, afegir el codi de transform aquí. */
+    /* En mòbil la llista i el visor s'alternen: vegeu data-panell, més avall. */
   }
   .doc-wrap { padding: 22px 18px 70px; }
   .doc-head .dh-actions { display: none; }
   /* En mòbil: text "< Índex" ocult, botons de curs més compactes */
+  .topbar { padding: 0 10px; gap: 8px; }
   .topbar .pill-btn { font-size: 0; padding: 7px 10px; }
   .topbar .pill-btn svg { width: 15px; height: 15px; }
-  .course-nav-btn { padding: 6px 10px; font-size: 12.5px; }
+  /* Els cinc cursos hi han de cabre a 360 px: noms curts (1r, 2n…) i sense la
+     marca, que ja diu el curs actiu. */
+  .topbar .brand, .nomes-gran { display: none; }
+  .course-nav-btn { padding: 7px 11px; font-size: 13.5px; }
 
   /* ── Visor de PDF: en mòbil la sidebar ja no és sticky en columna,
      així que el panell principal necessita una alçada pròpia en lloc
      de dependre de calc(100dvh - 54px) de l'escriptori. ─────────────── */
-  .sidebar { position: static; height: auto; max-height: 50dvh; }
-  .viewer-panel { height: 70dvh; }
+  .sidebar { position: static; height: auto; max-height: none; border-right: none; padding-bottom: 90px; }
+  .viewer-panel { height: calc(100dvh - 54px); }
+
+  /* ── Llista o visor, un de sol alhora (app.js, mostraPanell) ───────── */
+  .app[data-panell="llista"] .main,
+  .app[data-panell="visor"] .sidebar { display: none; }
+  .nomes-mobil { display: inline-flex; }
+  .nomes-mobil[hidden] { display: none; }
+  .viewer-topbar { flex-wrap: wrap; gap: 8px 10px; padding: 10px 12px; }
+  .viewer-topbar #viewerTitle { order: 3; flex: 1 0 100%; white-space: normal; font-size: 15px; }
+  .viewer-topbar .topbar-spacer { order: 1; }
+  .viewer-topbar .sol-btn { order: 2; padding: 8px 13px; font-size: 13.5px; border-radius: 18px; }
+  #tornaLlista { font-size: 14px; padding: 8px 13px; }
+  .viewer-topbar #openNewTab { display: none; }
+
+  /* Al mòbil, el visor de dins de la pàgina sovint només ensenya la primera
+     pàgina: el botó gran obre el PDF sencer. */
+  .obre-pdf {
+    flex: 0 0 auto; justify-content: center; align-items: center;
+    margin: 12px; padding: 15px; border-radius: 12px;
+    background: var(--blue); color: #fff; font-size: 17px; font-weight: 700; text-decoration: none;
+  }
+  .activity-row { padding: 11px 9px 11px 4px; }
+  .unit-check, .act-check { width: 20px; height: 20px; }
   .selection-bar { flex-wrap: wrap; gap: 8px; padding: 10px 14px; }
   .selection-actions { width: 100%; justify-content: flex-end; }
   .act-title, .unit-title-text { white-space: normal; }

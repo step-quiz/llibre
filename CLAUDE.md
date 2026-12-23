@@ -28,17 +28,27 @@ repositori, si n'hi ha més avall, manen sobre aquestes quan diuen una altra cos
 - **Proves.** Abans de lliurar res, passa les proves del repositori i digues-ne el resultat.
 <!-- regles-comunes:fi -->
 
-## Aquest repositori
+## This repository
 
-**Llibre de Text ESO — Visor de PDFs.** Llegeix primer:
+**ESO textbook — PDF viewer.** The block above is shared verbatim by every `step-quiz` repo (kept in
+Catalan so that it stays identical); this section is specific and wins on conflict.
 
-- [`README.md`](README.md)
-- [`NOVETATS.md`](NOVETATS.md)
+Read first: [`README.md`](README.md) (technical reference) and [`NOVETATS.md`](NOVETATS.md) (changelog;
+add an entry for every change).
 
-Proves (des de l'arrel del repositori):
+Invariants:
 
-```
-python3 eines/test_sync.py
-```
+1. Never edit anything under `contingut/` or the counts in `index.html` by hand: change the `.tex` in
+   Overleaf and run `eines/sync.py`.
+2. Never publish a written test. No `\horatitol` in a test file, not even in a comment.
+3. Course ids and activity numbers are public URLs used by `repas` and `recu`. If an activity is
+   renumbered, update `repas/data/teoria.json` and `recu` (`tools/llibre_des_del_web.py`,
+   `PER_REPASSAR`).
+4. The site opens without solutions; the PDFs must still contain them (`\solucionstrue` in
+   `sync.py`).
+5. `_font/` is git-ignored and must stay out of commits and ZIPs.
+6. ZIPs for `_uploads/` must stay under 25 MB (GitHub web upload limit): split by course.
+7. User-facing text is Catalan.
 
-El visor no té proves automàtiques: comprova'n els canvis obrint les pàgines al navegador.
+Tests (from the root): `python3 eines/test_sync.py`. The viewer has none: open the pages in a browser
+at desktop width and at 390 px.

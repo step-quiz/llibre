@@ -350,6 +350,28 @@ class Metadades(CursDeMentida):
         self.assertFalse((self.web / "contingut" / self.CURS / "course.json").exists())
 
 
+class DocumentQueEsCompila(unittest.TestCase):
+    """compila() de debò, però amb un pdflatex de mentida: només es mira el .tex."""
+
+    def test_el_document_porta_les_solucions(self):
+        vist = {}
+
+        def fals(ordre, **kw):
+            vist["tex"] = Path(ordre[-1]).read_text(encoding="utf-8")
+
+        original = sync.subprocess.run
+        sync.subprocess.run = fals
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                sync.compila("1eso", 1, 1, Path(tempfile.gettempdir()) / "no-hi-va.pdf", 0, (), 0)
+        finally:
+            sync.subprocess.run = original
+        tex = vist["tex"]
+        self.assertIn("\\solucionstrue", tex, "sense això el web es queda sense solucions")
+        self.assertLess(tex.index("\\solucionstrue"), tex.index("\\input{defs.tex}"),
+                        "l'interruptor ha d'anar abans de defs.tex")
+
+
 class AltresOrdres(CursDeMentida):
     def test_main_llista_les_activitats_en_ordre(self):
         self.sync("--main")
@@ -452,6 +474,16 @@ class DadesPublicades(unittest.TestCase):
             with self.subTest(curs=curs):
                 html = (ARREL / f"{curs}.html").read_text(encoding="utf-8")
                 self.assertIn(curs, html)
+
+    def test_cada_activitat_te_full_de_solucions(self):
+        """Totes les activitats publicades en porten. Si en falta cap, s'ha compilat
+        sense \\solucionstrue i el web es quedaria sense solucions."""
+        for curs in CURSOS:
+            with self.subTest(curs=curs):
+                _, course, manifest = self._curs(curs)
+                acts = {f"{curs}-ud{u['num']}-{a['num']}.pdf"
+                        for u in course["units"] for a in u["activities"]}
+                self.assertEqual(sorted(acts - set(manifest["solucions"])), [])
 
     @unittest.skipIf(PdfReader is None, "cal pypdf")
     def test_la_pagina_de_solucions_existeix(self):
